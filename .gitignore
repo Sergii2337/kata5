@@ -1,0 +1,27 @@
+### Compilación ###
+target/
+out/
+build/
+bin/
+*.class
+*.jar
+*.war
+*.zip
+*.exe
+*.log
+
+### IntelliJ IDEA ###
+.idea/
+.ai/
+*.iml
+*.iws
+*.ipr
+
+### Claves y configuración personal ###
+.env
+
+### Sistema operativo ###
+.DS_Store
+__MACOSX/
+Thumbs.db
+desktop.ini
