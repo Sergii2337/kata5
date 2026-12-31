@@ -29,8 +29,8 @@ PENDIENTE: enlace al vídeo (máximo 7 minutos)
 
 | Ruta pública | Upstream en NGINX | Nombre en Consul | Réplicas |
 | --- | --- | --- | --- |
-| http://localhost:8080/api/v1/fibonacci/?n=5 | fibonacci_1 | fibonacci_service_v1 | f1 (8081) y f2 (8082) |
-| http://localhost:8080/api/v2/fibonacci/?n=5 | fibonacci_2 | fibonacci_service_v2 | f3 (8083) y f4 (8084) |
+| http://localhost:9090/api/v1/fibonacci/?n=7 | fibonacci_1 | fibonacci_service_v1 | f1 (8081) y f2 (8082) |
+| http://localhost:9090/api/v2/fibonacci/?n=8 | fibonacci_2 | fibonacci_service_v2 | f3 (8083) y f4 (8084) |
 
 El parámetro n es la cantidad de números de la serie, entre 1 y 90. Cualquier otra ruta de NGINX devuelve 404.
 
@@ -45,7 +45,7 @@ Cada réplica tiene dos rutas:
 
 | Puerto | Quién lo usa |
 | --- | --- |
-| 8080 | NGINX, la entrada pública. Dentro de su contenedor es el 80 |
+| 9090 | NGINX, la entrada pública. Dentro de su contenedor es el 80 |
 | 8500 | Consul: su página web y el registro de réplicas |
 | 8600 | Consul: el DNS |
 | 8081 a 8084 | Las cuatro réplicas |
@@ -54,7 +54,7 @@ Cada réplica tiene dos rutas:
 NGINX y Consul son contenedores de Docker Compose y comparten su red, por eso NGINX encuentra a Consul con el nombre consul. Las réplicas se ejecutan en el ordenador, fuera de Docker. Los contenedores llegan a ellas con el nombre host.docker.internal, que en Docker Desktop es el propio ordenador.
 
 ```
-FibonacciClient -> localhost:8080 -> NGINX -> host.docker.internal:8081...8084 -> réplicas
+FibonacciClient -> localhost:9090 -> NGINX -> host.docker.internal:8081...8084 -> réplicas
                                        |
                                        +-> consul:8600 (pregunta qué réplicas están sanas)
 
@@ -98,10 +98,10 @@ Consul guarda las réplicas en memoria. Si se reinicia Consul, hay que volver a 
 Se ejecuta la clase FibonacciClient, que no necesita argumentos. Cada segundo hace una petición a cada ruta y escribe la dirección, el estado, la réplica que respondió y la respuesta:
 
 ```
-http://localhost:8080/api/v1/fibonacci/?n=5 | 200 | f1 | {"seriesNumber":[0,1,1,2,3]}
-http://localhost:8080/api/v2/fibonacci/?n=5 | 200 | f4 | {"seriesNumber":[0,1,1,2,3]}
-http://localhost:8080/api/v1/fibonacci/?n=5 | 200 | f2 | {"seriesNumber":[0,1,1,2,3]}
-http://localhost:8080/api/v2/fibonacci/?n=5 | 200 | f3 | {"seriesNumber":[0,1,1,2,3]}
+http://localhost:9090/api/v1/fibonacci/?n=7 | 200 | f1 | {"seriesNumber":[0,1,1,2,3,5,8]}
+http://localhost:9090/api/v2/fibonacci/?n=8 | 200 | f4 | {"seriesNumber":[0,1,1,2,3,5,8,13]}
+http://localhost:9090/api/v1/fibonacci/?n=7 | 200 | f2 | {"seriesNumber":[0,1,1,2,3,5,8]}
+http://localhost:9090/api/v2/fibonacci/?n=8 | 200 | f3 | {"seriesNumber":[0,1,1,2,3,5,8,13]}
 ```
 
 Se para con el botón rojo de IntelliJ.
@@ -118,7 +118,7 @@ docker compose down
 
 Todo se hace con el cliente en marcha y sin tocar NGINX.
 
-1. Reparto: en la ruta v1 se alternan f1 y f2, y en la v2 se alternan f3 y f4. La serie es la misma en todas.
+1. Reparto: en la ruta v1 se alternan f1 y f2, y en la v2 se alternan f3 y f4. Las réplicas de una misma ruta devuelven siempre la misma serie.
 2. Baja: se para f1. La ruta v1 sigue respondiendo con f2 y la v2 sigue igual. En http://localhost:8500, f1 pasa a rojo.
 3. Alta: se arranca una réplica nueva con los argumentos f5 8085 fibonacci_service_v1. En la ruta v1 empieza a aparecer f5.
 
@@ -127,8 +127,8 @@ Los cambios no son inmediatos. Consul comprueba cada réplica cada 5 segundos y 
 También se puede comprobar una ruta suelta y ver la cabecera X-Node desde Git Bash:
 
 ```bash
-curl -i "http://localhost:8080/api/v1/fibonacci/?n=5"
-curl -i "http://localhost:8080/api/v2/fibonacci/?n=5"
+curl -i "http://localhost:9090/api/v1/fibonacci/?n=7"
+curl -i "http://localhost:9090/api/v2/fibonacci/?n=8"
 ```
 
 ## Estructura
@@ -198,7 +198,15 @@ CalculateSeriesUseCaseTest prueba el cálculo sin arrancar el servidor. Se ejecu
 
 ### Pruebas del despliegue
 
-Hechas el 30/12/2026 en Linux, en una copia del proyecto, con JDK 27, Docker, NGINX 1.30.9 y Consul 2.1.0. Como allí no hay Docker Desktop, se usó un contenedor auxiliar para que existiera el nombre host.docker.internal.
+Repetición 2, hechas el 31/12/2026 en Windows con Docker Desktop, con el puerto público 9090. El cliente pidió n=7 en la v1 y n=8 en la v2, y todas las respuestas fueron 200.
+
+| Prueba | Resultado |
+| --- | --- |
+| Reparto | v1 alternó f1 y f2, y v2 alternó f3 y f4 |
+| Baja | Se paró f1. v1 siguió solo con f2, y v2 siguió con f3 y f4 |
+| Alta | Se arrancó f5 en v1 y empezó a alternarse con f2 |
+
+Repetición 1, hechas el 30/12/2026 en Linux, en una copia del proyecto con el puerto público 8080, con JDK 27, Docker, NGINX 1.30.9 y Consul 2.1.0. Como allí no hay Docker Desktop, se usó un contenedor auxiliar para que existiera el nombre host.docker.internal.
 
 | Prueba | Resultado |
 | --- | --- |
@@ -208,9 +216,7 @@ Hechas el 30/12/2026 en Linux, en una copia del proyecto, con JDK 27, Docker, NG
 | Errores | Por NGINX, n=0 y la falta de n dan 400, y una ruta desconocida da 404 |
 | Corte de NGINX | El cliente escribió el fallo, siguió en marcha y se recuperó al volver NGINX |
 
-NGINX no se recargó ni se reinició durante el alta ni durante la baja.
-
-Las mismas pruebas en Windows con Docker Desktop: PENDIENTE
+En estas pruebas, NGINX no se recargó ni se reinició durante el alta ni durante la baja.
 
 ## Flujo Git y GitHub
 
@@ -225,7 +231,7 @@ Los commits de cada repetición empiezan por su número (por ejemplo, "Repetitio
 Cada repetición mantiene los mismos dos upstreams y comprueba el reparto, la baja y el alta de réplicas.
 
 - Repetición 1 (30/12/2026): dos versiones de la API de Fibonacci, con dos réplicas cada una.
-- Repetición 2: PENDIENTE
+- Repetición 2 (31/12/2026): se rehace la configuración de NGINX y Consul con los mismos dos upstreams. Como variación pequeña, el puerto público pasa de 8080 a 9090.
 - Repetición 3: PENDIENTE
 
 ## Uso de IA
