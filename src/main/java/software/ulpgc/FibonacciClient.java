@@ -11,8 +11,8 @@ import java.util.List;
 public class FibonacciClient {
 
     private static final List<String> URLS = List.of(
-            "http://localhost:8080/api/v1/fibonacci/?n=5",
-            "http://localhost:8080/api/v2/fibonacci/?n=5");
+            "http://localhost:9090/api/v1/fibonacci/?n=7",
+            "http://localhost:9090/api/v2/fibonacci/?n=8");
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration RESPONSE_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration PAUSE = Duration.ofSeconds(1);
